@@ -1,1 +1,2 @@
 [jenkins]
+35.170.140.212 ansible_user=ubuntu

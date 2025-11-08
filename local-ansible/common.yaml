@@ -16,21 +16,21 @@
       state: present
       update_cache: yes
     loop:
-    - python3-pip
-    - gnupg
-    - software-properties-common
-    - unzip
-    - git
-    - pass
-    - acl
-    - rng-tools
+      - python3-pip
+      - gnupg
+      - software-properties-common
+      - unzip
+      - git
+      - pass
+      - acl
+      - rng-tools
 
   - name: Install necessary libraries
     pip:
-      name: "{{item}}"
+      name: "{{ item }}"
     loop:
-    - ansible
-    - docker
+      - ansible
+      - docker
 
   - name: Add Docker GPG key
     apt_key:
@@ -52,42 +52,66 @@
     get_url:
       url: https://github.com/docker/docker-credential-helpers/releases/download/v0.9.3/docker-credential-pass-v0.9.3.linux-amd64
       dest: /usr/local/bin/docker-credential-pass
-      mode: 755
-      
+      mode: '0755'
+
   - name: add GitHub SSH public key to known_hosts file
     shell: "ssh-keyscan -t rsa github.com > /root/.ssh/known_hosts"
     changed_when: false
 
   - name: generate deploy key for the StaycationX and myReactApp repos
     openssh_keypair:
-      path: "~/.ssh/{{item}}-deploy-key"
+      path: "~/.ssh/{{ item }}-deploy-key"
       owner: root
       mode: '0400'
     loop:
-    - "myReactApp"
-    - "StaycationX"
+      - "myReactApp"
+      - "StaycationX"
 
   - name: read deploy public keys of both repos from jenkins machine
     slurp:
-      src: "~/.ssh/{{item}}-deploy-key.pub"
+      src: "~/.ssh/{{ item }}-deploy-key.pub"
     loop:
-    - "myReactApp"
-    - "StaycationX"
+      - "myReactApp"
+      - "StaycationX"
     register: deploypubkeys
 
   - name: upload deploy keys to GitHub to the respective repos
     github_deploy_key:
-      repo: "{{ item.item}}"
+      repo: "{{ item.item }}"
       read_only: true
       key: "{{ item.content | b64decode }}"
-      name: "{{ item.item}}-deploy-key"
-      owner: "{{GIT_USERNAME}}"
-      token: "{{GITHUB_PAT}}"
-    loop: "{{deploypubkeys.results}}"
+      name: "{{ item.item }}-deploy-key"
+      owner: "{{ GIT_USERNAME }}"
+      token: "{{ GITHUB_PAT }}"
+    loop: "{{ deploypubkeys.results }}"
 
   - name: create ansible roles folder in home directory
+    become: yes
+    become_user: ubuntu
     file:
-      path: /home/ubuntu/.ansible/roles/juju4.gpgkey_generate/
+      path: ~/.ansible/roles/juju4.gpgkey_generate/
+      state: directory
+      mode: '0755'
+      owner: ubuntu
+      group: ubuntu
+
+  - name: git clone juju4 role
+    become: yes
+    become_user: ubuntu
+    git:
+      repo: "https://github.com/imhl/ansible-gpgkey_generate.git"
+      dest: ~/.ansible/roles/juju4.gpgkey_generate
+      version: main
+
+
+- name: install juju4 role in localhost (Part 2)
+  hosts: localhost
+  gather_facts: false
+
+  tasks:
+  - name: create ansible roles folder in home directory
+    file:
+      path: ~/.ansible/roles/juju4.gpgkey_generate/
       state: directory
       mode: '0755'
       owner: ubuntu
@@ -96,27 +120,5 @@
   - name: git clone juju4 role
     git:
       repo: "https://github.com/imhl/ansible-gpgkey_generate.git"
-      dest: /home/ubuntu/.ansible/roles/juju4.gpgkey_generate
-      version: main
-    become: true
-    become_user: ubuntu
-    become_method: sudo
-
-
-- name: install juju4 role in localhost (Part 2)
-  hosts: localhost
-  gather_facts: false
-  tasks:
-  - name: create ansible roles folder in home directory
-    file:
-      path: /home/ubuntu/.ansible/roles/juju4.gpgkey_generate/
-      state: directory
-      mode: '0755'
-      owner: username
-      group: staff
-
-  - name: git clone juju4 role
-    git:
-      repo: "https://github.com/imhl/ansible-gpgkey_generate.git"
-      dest: /home/ubuntu/.ansible/roles/juju4.gpgkey_generate
+      dest: ~/.ansible/roles/juju4.gpgkey_generate
       version: main
